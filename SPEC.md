@@ -164,7 +164,14 @@ Three components:
 
 ## 7. Delivery / instrumentation approach
 
-**Chosen path: try a pure `tracing` Layer first; fork only if too coarse.**
+**Resolved by M1 spike (see [`DECISION.md`](./DECISION.md)): minimal patch-set.**
+Layer-only was ruled out — Helios ships `tracing` as a dependency but has **no
+`#[instrument]` spans** at any phase boundary, so there is nothing for a Layer to
+consume. The patch stays thin because alloy's transport already stacks layers (net
+metadata via a `LightspanLayer` beside `RetryBackoffLayer`) and phases are added as
+attribute macros. Original reasoning retained below for context.
+
+**Original plan: try a pure `tracing` Layer first; fork only if too coarse.**
 
 1. **Spike (do first):** read Helios source. Determine (a) which spans/events it
    already emits via the `tracing` crate, and (b) whether they sit at our phase
@@ -199,8 +206,10 @@ Ordered to de-risk the format before the node wiring:
   locked (`schema/`), realistic fixture per method (`fixtures/`), single-file HTML
   renderer (`renderer/index.html`) + Perfetto converter (`converter/`), all
   working offline.
-- **M1 — Helios spike.** Read source; decide Layer-only vs patch (§7). Output: a
-  short DECISION note in the repo (`DECISION.md`).
+- **M1 — Helios spike. ✅ DONE.** Source reviewed at pinned rev; outcome resolved
+  to the **patch-set** branch (Helios has `tracing` as a dep but zero
+  `#[instrument]` spans, so Layer-only can't produce the waterfall). Phase model
+  in §5.1 validated against real code. See [`DECISION.md`](./DECISION.md).
 - **M2 — emitter.** Implement the chosen path; produce real `lightspan.json` from
   a live Helios on a VM for `eth_call`. **Blocked: needs a node.**
 - **M3 — all 5 methods + consensus track.** Extend emitter; verify renderer
