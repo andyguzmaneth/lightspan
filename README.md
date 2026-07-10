@@ -1,5 +1,9 @@
 # lightspan
 
+> ⚠️ **Experimental.** Early prototype under active development. The trace schema,
+> APIs, and output may change without notice. Not production-ready — use for
+> exploration only.
+
 A waterfall trace for Ethereum light-client requests — see where the time (and the round-trips) go.
 
 A single light-client read (`eth_call`, `eth_getBalance`, …) quietly fans out into

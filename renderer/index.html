@@ -52,9 +52,15 @@
   .rowlabel { font-size: 12px; }
   .bar { rx: 2; cursor: default; }
   .track-head { fill: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .banner {
+    background: rgba(224,165,59,.12); color: var(--wait); border-bottom: 1px solid rgba(224,165,59,.3);
+    padding: 7px 20px; font-size: 12px; letter-spacing: .2px;
+  }
+  .banner b { color: var(--wait); }
 </style>
 </head>
 <body>
+<div class="banner">⚠️ <b>Experimental prototype</b> — trace schema and output may change without notice. Not production-ready.</div>
 <header>
   <h1>lightspan</h1>
   <span class="sub" id="clientinfo"></span>
