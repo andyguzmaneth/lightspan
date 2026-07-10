@@ -1,0 +1,48 @@
+{
+  "lightspan_version": "0.1",
+  "client": { "name": "helios", "version": "0.8.x (fixture)" },
+  "captured_at": "2026-07-09T22:00:05Z",
+  "clock": "monotonic_ns",
+  "tracks": [
+    { "id": "request", "label": "RPC Requests" },
+    { "id": "consensus", "label": "Consensus Sync" }
+  ],
+  "spans": [
+    {
+      "id": "r", "parent": null, "track": "request", "name": "rpc_request",
+      "kind": "root", "start_ns": 0, "dur_ns": 49800000,
+      "attrs": { "method": "eth_getBalance", "block": "0x14a1c80" }
+    },
+    {
+      "id": "r-resolve", "parent": "r", "track": "request", "name": "resolve_head",
+      "kind": "cpu", "start_ns": 0, "dur_ns": 300000, "attrs": {}
+    },
+    {
+      "id": "r-proofs", "parent": "r", "track": "request", "name": "fetch_proofs",
+      "kind": "net", "start_ns": 300000, "dur_ns": 47000000, "attrs": {}
+    },
+    {
+      "id": "r-proof-a", "parent": "r-proofs", "track": "request", "name": "getProof(account)",
+      "kind": "net", "start_ns": 300000, "dur_ns": 47000000,
+      "attrs": { "host": "mainnet.infura.io", "rpc_method": "eth_getProof", "req_bytes": 312, "resp_bytes": 2560, "account": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e" }
+    },
+    {
+      "id": "r-verify", "parent": "r", "track": "request", "name": "verify_proofs",
+      "kind": "cpu", "start_ns": 47300000, "dur_ns": 2500000, "attrs": {}
+    },
+
+    {
+      "id": "c", "parent": null, "track": "consensus", "name": "consensus_sync",
+      "kind": "root", "start_ns": 5000000, "dur_ns": 40000000, "attrs": {}
+    },
+    {
+      "id": "c-update", "parent": "c", "track": "consensus", "name": "update_fetch",
+      "kind": "net", "start_ns": 5000000, "dur_ns": 22000000,
+      "attrs": { "host": "www.lightclientdata.org", "rpc_method": "LightClientUpdate", "req_bytes": 128, "resp_bytes": 24576 }
+    },
+    {
+      "id": "c-bls", "parent": "c", "track": "consensus", "name": "bls_verify",
+      "kind": "cpu", "start_ns": 27000000, "dur_ns": 18000000, "attrs": {}
+    }
+  ]
+}

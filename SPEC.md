@@ -195,15 +195,16 @@ Perfetto), consensus track toggle.
 
 Ordered to de-risk the format before the node wiring:
 
-- **M0 — schema + fixtures (no node; buildable on the Air).** Lock schema v0.1,
-  hand-write realistic `sample.json` for each of the 5 methods, ship the HTML
-  renderer + Perfetto converter against them.
+- **M0 — schema + fixtures (no node; buildable on the Air). ✅ DONE.** Schema v0.1
+  locked (`schema/`), realistic fixture per method (`fixtures/`), single-file HTML
+  renderer (`renderer/index.html`) + Perfetto converter (`converter/`), all
+  working offline.
 - **M1 — Helios spike.** Read source; decide Layer-only vs patch (§7). Output: a
-  short DECISION note in the repo.
+  short DECISION note in the repo (`DECISION.md`).
 - **M2 — emitter.** Implement the chosen path; produce real `lightspan.json` from
-  a live Helios on a VM for `eth_call`.
+  a live Helios on a VM for `eth_call`. **Blocked: needs a node.**
 - **M3 — all 5 methods + consensus track.** Extend emitter; verify renderer
-  toggle against real traces.
+  toggle against real traces. **Blocked: needs a node.**
 - **v1 = M0–M3 complete.**
 
 ## 10. Open risks / to confirm during spike

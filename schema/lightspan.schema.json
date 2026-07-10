@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/andyguzmaneth/lightspan/schema/lightspan.schema.json",
+  "title": "lightspan trace",
+  "description": "A waterfall trace of an Ethereum light-client request lifecycle.",
+  "type": "object",
+  "required": ["lightspan_version", "client", "spans"],
+  "additionalProperties": false,
+  "properties": {
+    "lightspan_version": { "const": "0.1" },
+    "client": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "captured_at": {
+      "type": "string",
+      "description": "ISO-8601, stamped by the emitter host. Informational only."
+    },
+    "clock": {
+      "type": "string",
+      "enum": ["monotonic_ns"],
+      "description": "Single-process monotonic clock. start_ns is relative to trace start (t=0)."
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "spans": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/span" }
+    }
+  },
+  "definitions": {
+    "span": {
+      "type": "object",
+      "required": ["id", "track", "name", "kind", "start_ns", "dur_ns"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "parent": {
+          "type": ["string", "null"],
+          "description": "id of the parent span, or null for a track root."
+        },
+        "track": { "type": "string", "description": "id of the track this span belongs to." },
+        "name": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": ["root", "net", "cpu", "wait"],
+          "description": "root = request/sync container; net = I/O round-trip; cpu = local compute; wait = blocked/idle."
+        },
+        "start_ns": { "type": "integer", "minimum": 0 },
+        "dur_ns": { "type": "integer", "minimum": 0 },
+        "attrs": {
+          "type": "object",
+          "description": "Free-form. For net spans: host, rpc_method, req_bytes, resp_bytes drive the derived privacy counters.",
+          "properties": {
+            "host": { "type": "string" },
+            "rpc_method": { "type": "string" },
+            "req_bytes": { "type": "integer" },
+            "resp_bytes": { "type": "integer" },
+            "method": { "type": "string" },
+            "block": { "type": "string" },
+            "account": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

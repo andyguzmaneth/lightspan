@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lightspan — light-client waterfall</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e9ef;
+    --muted: #8b93a3; --root: #4b5263; --net: #4a8cff; --cpu: #35c07f;
+    --wait: #e0a53b; --accent: #4a8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .controls { margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .controls label { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  input[type=file] { color: var(--muted); font-size: 12px; max-width: 210px; }
+  .metrics {
+    display: flex; gap: 10px; padding: 14px 20px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+  }
+  .metric {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; min-width: 96px;
+  }
+  .metric .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .metric .v { font-size: 18px; font-weight: 650; margin-top: 2px; }
+  .metric .v small { font-size: 11px; color: var(--muted); font-weight: 400; }
+  #chart { padding: 8px 20px 40px; overflow-x: auto; }
+  .legend { display: flex; gap: 16px; padding: 4px 20px 0; color: var(--muted); font-size: 12px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .drop { outline: 2px dashed var(--accent); outline-offset: -8px; }
+  .tt {
+    position: fixed; pointer-events: none; background: #0b0d11; border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 10px; font-size: 12px; max-width: 320px; z-index: 10;
+    box-shadow: 0 6px 24px rgba(0,0,0,.4); display: none;
+  }
+  .tt b { color: var(--accent); }
+  .tt .row { color: var(--muted); } .tt .row span { color: var(--text); }
+  text { fill: var(--text); }
+  .axis text { fill: var(--muted); font-size: 11px; }
+  .axis line { stroke: var(--line); }
+  .rowlabel { font-size: 12px; }
+  .bar { rx: 2; cursor: default; }
+  .track-head { fill: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>lightspan</h1>
+  <span class="sub" id="clientinfo"></span>
+  <div class="controls">
+    <label><input type="checkbox" id="toggleConsensus" checked> consensus track</label>
+    <input type="file" id="file" accept="application/json,.json">
+  </div>
+</header>
+<div class="metrics" id="metrics"></div>
+<div class="legend">
+  <span><i class="swatch" style="background:var(--net)"></i>net (I/O round-trip)</span>
+  <span><i class="swatch" style="background:var(--cpu)"></i>cpu (local compute)</span>
+  <span><i class="swatch" style="background:var(--wait)"></i>wait</span>
+  <span><i class="swatch" style="background:var(--root)"></i>root / container</span>
+</div>
+<div id="chart"></div>
+<div class="tt" id="tt"></div>
+
+<script>
+// ---- default embedded trace (fixtures/eth_call.json) so the page renders on open ----
+const DEFAULT_TRACE = {"lightspan_version":"0.1","client":{"name":"helios","version":"0.8.x (fixture)"},"clock":"monotonic_ns","tracks":[{"id":"request","label":"RPC Requests"},{"id":"consensus","label":"Consensus Sync"}],"spans":[
+{"id":"r","parent":null,"track":"request","name":"rpc_request","kind":"root","start_ns":0,"dur_ns":102500000,"attrs":{"method":"eth_call","block":"0x14a1c80"}},
+{"id":"r-resolve","parent":"r","track":"request","name":"resolve_head","kind":"cpu","start_ns":0,"dur_ns":300000,"attrs":{}},
+{"id":"r-al","parent":"r","track":"request","name":"build_access_list","kind":"net","start_ns":300000,"dur_ns":45000000,"attrs":{"host":"mainnet.infura.io","rpc_method":"eth_createAccessList","req_bytes":480,"resp_bytes":720}},
+{"id":"r-proofs","parent":"r","track":"request","name":"fetch_proofs","kind":"net","start_ns":45300000,"dur_ns":49000000,"attrs":{}},
+{"id":"r-proof-a","parent":"r-proofs","track":"request","name":"getProof(USDC)","kind":"net","start_ns":45300000,"dur_ns":48000000,"attrs":{"host":"mainnet.infura.io","rpc_method":"eth_getProof","req_bytes":312,"resp_bytes":4096,"account":"0xA0b8...eB48"}},
+{"id":"r-proof-b","parent":"r-proofs","track":"request","name":"getProof(caller)","kind":"net","start_ns":46000000,"dur_ns":44000000,"attrs":{"host":"mainnet.infura.io","rpc_method":"eth_getProof","req_bytes":312,"resp_bytes":2560,"account":"0x742d...f44e"}},
+{"id":"r-verify","parent":"r","track":"request","name":"verify_proofs","kind":"cpu","start_ns":94300000,"dur_ns":5000000,"attrs":{}},
+{"id":"r-verify-a","parent":"r-verify","track":"request","name":"verify(USDC)","kind":"cpu","start_ns":94300000,"dur_ns":2600000,"attrs":{}},
+{"id":"r-verify-b","parent":"r-verify","track":"request","name":"verify(caller)","kind":"cpu","start_ns":96900000,"dur_ns":2300000,"attrs":{}},
+{"id":"r-evm","parent":"r","track":"request","name":"evm_execute","kind":"cpu","start_ns":99300000,"dur_ns":3200000,"attrs":{}},
+{"id":"c","parent":null,"track":"consensus","name":"consensus_sync","kind":"root","start_ns":10000000,"dur_ns":40000000,"attrs":{}},
+{"id":"c-update","parent":"c","track":"consensus","name":"update_fetch","kind":"net","start_ns":10000000,"dur_ns":22000000,"attrs":{"host":"www.lightclientdata.org","rpc_method":"LightClientUpdate","req_bytes":128,"resp_bytes":24576}},
+{"id":"c-bls","parent":"c","track":"consensus","name":"bls_verify","kind":"cpu","start_ns":32000000,"dur_ns":18000000,"attrs":{}}
+]};
+
+const COLORS = { root: "var(--root)", net: "var(--net)", cpu: "var(--cpu)", wait: "var(--wait)" };
+const NS_PER_MS = 1e6;
+let currentTrace = DEFAULT_TRACE;
+
+const depthOf = (span, byId) => {
+  let d = 0, p = span.parent;
+  while (p != null && byId[p]) { d++; p = byId[p].parent; }
+  return d;
+};
+const fmtMs = ns => (ns / NS_PER_MS).toFixed(ns < NS_PER_MS ? 2 : 1) + " ms";
+const fmtBytes = b => b >= 1024 ? (b / 1024).toFixed(1) + " KB" : b + " B";
+
+function derive(spans) {
+  const netCalls = spans.filter(s => s.attrs && s.attrs.rpc_method && s.kind === "net");
+  const hosts = new Set(netCalls.map(s => s.attrs.host).filter(Boolean));
+  let reqB = 0, respB = 0;
+  for (const s of netCalls) { reqB += s.attrs.req_bytes || 0; respB += s.attrs.resp_bytes || 0; }
+  // leaf-time by kind (sum of leaf-span durations; overlaps noted in label)
+  const isParent = new Set(spans.map(s => s.parent).filter(Boolean));
+  const leaves = spans.filter(s => !isParent.has(s.id));
+  const byKind = { net: 0, cpu: 0, wait: 0 };
+  for (const s of leaves) if (byKind[s.kind] != null) byKind[s.kind] += s.dur_ns;
+  return { roundTrips: netCalls.length, endpoints: hosts.size, reqB, respB, byKind };
+}
+
+function renderMetrics(trace, visibleSpans) {
+  const roots = visibleSpans.filter(s => s.kind === "root" && s.track === "request");
+  const total = roots.length ? Math.max(...roots.map(s => s.start_ns + s.dur_ns)) -
+                               Math.min(...roots.map(s => s.start_ns)) : 0;
+  const d = derive(visibleSpans);
+  const cards = [
+    ["request wall", fmtMs(total), ""],
+    ["round-trips", d.roundTrips, "net RPC calls"],
+    ["endpoints", d.endpoints, "distinct hosts"],
+    ["bytes ↓ / ↑", fmtBytes(d.respB) + " / " + fmtBytes(d.reqB), ""],
+    ["net (leaf Σ)", fmtMs(d.byKind.net), "overlaps not deduped"],
+    ["cpu (leaf Σ)", fmtMs(d.byKind.cpu), ""],
+  ];
+  document.getElementById("metrics").innerHTML = cards.map(([k, v, s]) =>
+    `<div class="metric"><div class="k">${k}</div><div class="v">${v}${s ? ` <small>${s}</small>` : ""}</div></div>`
+  ).join("");
+}
+
+function render(trace) {
+  currentTrace = trace;
+  document.getElementById("clientinfo").textContent =
+    `${trace.client?.name || "client"} ${trace.client?.version || ""} · ${trace.spans.length} spans`;
+
+  const showConsensus = document.getElementById("toggleConsensus").checked;
+  const byId = Object.fromEntries(trace.spans.map(s => [s.id, s]));
+  let spans = trace.spans.filter(s => showConsensus || s.track !== "consensus");
+
+  renderMetrics(trace, spans);
+
+  // time domain
+  const t0 = Math.min(...spans.map(s => s.start_ns));
+  const t1 = Math.max(...spans.map(s => s.start_ns + s.dur_ns));
+  const span = Math.max(1, t1 - t0);
+
+  // order: track (declared order) -> tree order (start_ns) with children after parents
+  const trackOrder = (trace.tracks || []).map(t => t.id);
+  const trackRank = id => { const i = trackOrder.indexOf(id); return i < 0 ? 99 : i; };
+  spans.sort((a, b) => trackRank(a.track) - trackRank(b.track) ||
+                        a.start_ns - b.start_ns || depthOf(a, byId) - depthOf(b, byId));
+
+  // layout
+  const labelW = 230, rowH = 26, padL = 12, padR = 24, headH = 22;
+  const chart = document.getElementById("chart");
+  const width = Math.max(chart.clientWidth - 8, 720);
+  const plotW = width - labelW - padL - padR;
+
+  // group rows by track, insert a track header row before each track's first span
+  const rows = [];
+  let lastTrack = null;
+  for (const s of spans) {
+    if (s.track !== lastTrack) {
+      rows.push({ header: true, track: s.track });
+      lastTrack = s.track;
+    }
+    rows.push({ span: s });
+  }
+  const height = rows.length * rowH + headH + 30;
+  const xOf = ns => labelW + padL + ((ns - t0) / span) * plotW;
+
+  const svg = [];
+  svg.push(`<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`);
+
+  // axis: ~6 ticks in ms
+  svg.push(`<g class="axis">`);
+  const ticks = 6;
+  for (let i = 0; i <= ticks; i++) {
+    const ns = t0 + (span * i / ticks), x = xOf(ns);
+    svg.push(`<line x1="${x}" y1="${headH}" x2="${x}" y2="${height - 20}"/>`);
+    svg.push(`<text x="${x + 3}" y="${headH - 6}">${((ns - t0) / NS_PER_MS).toFixed(0)} ms</text>`);
+  }
+  svg.push(`</g>`);
+
+  const labelOf = Object.fromEntries((trace.tracks || []).map(t => [t.id, t.label]));
+  let y = headH + 10;
+  for (const row of rows) {
+    if (row.header) {
+      svg.push(`<text class="track-head" x="${padL}" y="${y + 15}">${labelOf[row.track] || row.track}</text>`);
+      y += rowH;
+      continue;
+    }
+    const s = row.span, d = depthOf(s, byId);
+    const bx = xOf(s.start_ns), bw = Math.max(2, (s.dur_ns / span) * plotW);
+    const label = "&nbsp;".repeat(0) + s.name;
+    svg.push(`<text class="rowlabel" x="${padL + d * 14}" y="${y + 17}" fill="${s.kind === 'root' ? 'var(--muted)' : 'var(--text)'}">${escapeXml(label)}</text>`);
+    svg.push(`<rect class="bar" data-id="${s.id}" x="${bx}" y="${y + 5}" width="${bw}" height="${rowH - 12}" rx="2" fill="${COLORS[s.kind] || 'var(--root)'}" opacity="${s.kind === 'root' ? 0.5 : 0.95}"/>`);
+    svg.push(`<text x="${bx + bw + 6}" y="${y + 17}" fill="var(--muted)" font-size="11">${fmtMs(s.dur_ns)}</text>`);
+    y += rowH;
+  }
+  svg.push(`</svg>`);
+  chart.innerHTML = svg.join("");
+  wireTooltips(byId);
+}
+
+function escapeXml(s) { return s.replace(/[<>&]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c])); }
+
+function wireTooltips(byId) {
+  const tt = document.getElementById("tt");
+  document.querySelectorAll("rect.bar").forEach(r => {
+    r.addEventListener("mousemove", e => {
+      const s = byId[r.dataset.id];
+      const a = s.attrs || {};
+      const rows = [["kind", s.kind], ["start", fmtMs(s.start_ns)], ["dur", fmtMs(s.dur_ns)]];
+      if (a.rpc_method) rows.push(["rpc", a.rpc_method]);
+      if (a.host) rows.push(["host", a.host]);
+      if (a.req_bytes != null) rows.push(["bytes", `${fmtBytes(a.req_bytes)} ↑ / ${fmtBytes(a.resp_bytes || 0)} ↓`]);
+      if (a.account) rows.push(["account", a.account]);
+      if (a.method) rows.push(["method", a.method]);
+      tt.innerHTML = `<b>${escapeXml(s.name)}</b><br>` +
+        rows.map(([k, v]) => `<div class="row">${k}: <span>${escapeXml(String(v))}</span></div>`).join("");
+      tt.style.display = "block";
+      tt.style.left = Math.min(e.clientX + 14, innerWidth - 340) + "px";
+      tt.style.top = (e.clientY + 14) + "px";
+    });
+    r.addEventListener("mouseleave", () => (tt.style.display = "none"));
+  });
+}
+
+// ---- input wiring ----
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => { try { render(JSON.parse(reader.result)); } catch (e) { alert("Invalid JSON: " + e.message); } };
+  reader.readAsText(file);
+}
+document.getElementById("file").addEventListener("change", e => e.target.files[0] && loadFile(e.target.files[0]));
+document.getElementById("toggleConsensus").addEventListener("change", () => render(currentTrace));
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", () => document.body.classList.remove("drop"));
+document.addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("drop");
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+addEventListener("resize", () => render(currentTrace));
+render(DEFAULT_TRACE);
+</script>
+</body>
+</html>

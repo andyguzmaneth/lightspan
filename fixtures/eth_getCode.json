@@ -1,0 +1,54 @@
+{
+  "lightspan_version": "0.1",
+  "client": { "name": "helios", "version": "0.8.x (fixture)" },
+  "captured_at": "2026-07-09T22:00:10Z",
+  "clock": "monotonic_ns",
+  "tracks": [
+    { "id": "request", "label": "RPC Requests" },
+    { "id": "consensus", "label": "Consensus Sync" }
+  ],
+  "spans": [
+    {
+      "id": "r", "parent": null, "track": "request", "name": "rpc_request",
+      "kind": "root", "start_ns": 0, "dur_ns": 58900000,
+      "attrs": { "method": "eth_getCode", "block": "0x14a1c80" }
+    },
+    {
+      "id": "r-resolve", "parent": "r", "track": "request", "name": "resolve_head",
+      "kind": "cpu", "start_ns": 0, "dur_ns": 300000, "attrs": {}
+    },
+    {
+      "id": "r-proofs", "parent": "r", "track": "request", "name": "fetch_proofs",
+      "kind": "net", "start_ns": 300000, "dur_ns": 55000000, "attrs": {}
+    },
+    {
+      "id": "r-proof-a", "parent": "r-proofs", "track": "request", "name": "getProof(contract)",
+      "kind": "net", "start_ns": 300000, "dur_ns": 46000000,
+      "attrs": { "host": "mainnet.infura.io", "rpc_method": "eth_getProof", "req_bytes": 312, "resp_bytes": 2560, "account": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" }
+    },
+    {
+      "id": "r-code", "parent": "r-proofs", "track": "request", "name": "getCode(fetch bytecode)",
+      "kind": "net", "start_ns": 46500000, "dur_ns": 8800000,
+      "attrs": { "host": "mainnet.infura.io", "rpc_method": "eth_getCode", "req_bytes": 220, "resp_bytes": 47104, "account": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" }
+    },
+    {
+      "id": "r-verify", "parent": "r", "track": "request", "name": "verify_proofs",
+      "kind": "cpu", "start_ns": 55300000, "dur_ns": 3600000,
+      "attrs": { "note": "verifies account proof + keccak(code) == codeHash" }
+    },
+
+    {
+      "id": "c", "parent": null, "track": "consensus", "name": "consensus_sync",
+      "kind": "root", "start_ns": 8000000, "dur_ns": 40000000, "attrs": {}
+    },
+    {
+      "id": "c-update", "parent": "c", "track": "consensus", "name": "update_fetch",
+      "kind": "net", "start_ns": 8000000, "dur_ns": 22000000,
+      "attrs": { "host": "www.lightclientdata.org", "rpc_method": "LightClientUpdate", "req_bytes": 128, "resp_bytes": 24576 }
+    },
+    {
+      "id": "c-bls", "parent": "c", "track": "consensus", "name": "bls_verify",
+      "kind": "cpu", "start_ns": 30000000, "dur_ns": 18000000, "attrs": {}
+    }
+  ]
+}
