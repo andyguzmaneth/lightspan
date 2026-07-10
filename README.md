@@ -20,4 +20,4 @@ metadata-leak surface, not just a performance concern.
 
 ## License
 
-MIT (tentative — see SPEC).
+Dual **MIT OR Apache-2.0** (Rust ecosystem norm; matches Helios).
